@@ -1,0 +1,405 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────
+// Enums
+// ─────────────────────────────────────────────
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum BannerKind {
+  CHARACTER
+  WEAPON
+}
+
+enum PlanStatus {
+  PLANNED
+  SKIPPED
+  DONE
+}
+
+enum Scenario {
+  BEST
+  AVERAGE
+  WORST
+}
+
+// ─────────────────────────────────────────────
+// Catalogue (données gérées par l'admin)
+// Les ids restent des Int auto-incrémentés, comme sous Django,
+// pour pouvoir réimporter vos données existantes sans casser les liens.
+// ─────────────────────────────────────────────
+
+model Element {
+  id         Int         @id @default(autoincrement())
+  name       String      @unique @db.VarChar(30)
+  image      String      @unique @db.VarChar(255)
+  characters Character[]
+}
+
+model Ressource {
+  id             Int             @id @default(autoincrement())
+  name           String          @unique @db.VarChar(30)
+  image          String          @unique @db.VarChar(255)
+  characters     Character[]
+  userRessources UserRessource[]
+}
+
+// Matériaux d'ascension : 4 paliers (lf, mf, hf, ff)
+model Ascension {
+  id             Int              @id @default(autoincrement())
+  lfName         String           @db.VarChar(50)
+  lfImage        String           @db.VarChar(255)
+  mfName         String           @db.VarChar(50)
+  mfImage        String           @db.VarChar(255)
+  hfName         String           @db.VarChar(50)
+  hfImage        String           @db.VarChar(255)
+  ffName         String           @db.VarChar(50)
+  ffImage        String           @db.VarChar(255)
+  characters     Character[]
+  weapons        Weapon[]
+  userAscensions UserAscension[]
+}
+
+model ResonatorAscension {
+  id                      Int                      @id @default(autoincrement())
+  name                    String                   @unique @db.VarChar(30)
+  image                   String                   @unique @db.VarChar(255)
+  characters              Character[]
+  userResonatorAscensions UserResonatorAscension[]
+}
+
+// Matériaux d'ascension d'arme : 4 couleurs
+model WeaponAscension {
+  id                   Int                    @id @default(autoincrement())
+  greenName            String                 @db.VarChar(50)
+  greenImage           String                 @db.VarChar(255)
+  blueName             String                 @db.VarChar(50)
+  blueImage            String                 @db.VarChar(255)
+  purpleName           String                 @db.VarChar(50)
+  purpleImage          String                 @db.VarChar(255)
+  yellowName           String                 @db.VarChar(50)
+  yellowImage          String                 @db.VarChar(255)
+  characters           Character[]
+  weapons              Weapon[]
+  userWeaponAscensions UserWeaponAscension[]
+}
+
+model SkillUpgrade {
+  id                Int                @id @default(autoincrement())
+  name              String             @unique @db.VarChar(30)
+  image             String             @unique @db.VarChar(255)
+  characters        Character[]
+  userSkillUpgrades UserSkillUpgrade[]
+}
+
+model WeaponType {
+  id         Int         @id @default(autoincrement())
+  name       String      @unique @db.VarChar(30)
+  image      String      @unique @db.VarChar(255)
+  weapons    Weapon[]
+  characters Character[]
+}
+
+model MainForte {
+  id         Int         @id @default(autoincrement())
+  name       String      @unique @db.VarChar(30)
+  image      String      @unique @db.VarChar(255)
+  characters Character[]
+}
+
+model MinorForte {
+  id         Int         @id @default(autoincrement())
+  name       String      @unique @db.VarChar(30)
+  image      String      @unique @db.VarChar(255)
+  characters Character[]
+}
+
+model Weapon {
+  id                Int      @id @default(autoincrement())
+  name              String   @unique @db.VarChar(30)
+  image             String   @unique @db.VarChar(255)
+  releaseDate       DateTime @default(dbgenerated("'2024-05-23'")) @db.Date
+  rarity            Int      @default(5) // 1 à 5 : à valider avec zod (voir notes)
+
+  weaponTypeId      Int?
+  weaponAscensionId Int?
+  ascensionId       Int?
+
+  weaponType        WeaponType?      @relation(fields: [weaponTypeId], references: [id], onDelete: SetNull)
+  weaponAscension   WeaponAscension? @relation(fields: [weaponAscensionId], references: [id], onDelete: SetNull)
+  ascension         Ascension?       @relation(fields: [ascensionId], references: [id], onDelete: SetNull)
+
+  userWeapons       UserWeapon[]
+  banners           Banner[] // N-N implicite avec Banner
+}
+
+model Character {
+  id                 Int      @id @default(autoincrement())
+  name               String   @unique @db.VarChar(30)
+  image              String   @unique @db.VarChar(255)
+  inherentSkill1     String   @db.VarChar(255)
+  inherentSkill2     String   @db.VarChar(255)
+  releaseDate        DateTime @default(dbgenerated("'2024-05-23'")) @db.Date
+  rarity             Int      @default(5) // 1 à 5
+
+  mainForteId           Int?
+  minorForteId          Int?
+  elementId             Int?
+  weaponTypeId          Int?
+  ressourceId           Int?
+  ascensionId           Int?
+  skillUpgradeId        Int?
+  resonatorAscensionId  Int?
+  weaponAscensionId     Int?
+
+  mainForte          MainForte?          @relation(fields: [mainForteId], references: [id], onDelete: SetNull)
+  minorForte         MinorForte?         @relation(fields: [minorForteId], references: [id], onDelete: SetNull)
+  element            Element?            @relation(fields: [elementId], references: [id], onDelete: SetNull)
+  weaponType         WeaponType?         @relation(fields: [weaponTypeId], references: [id], onDelete: SetNull)
+  ressource          Ressource?          @relation(fields: [ressourceId], references: [id], onDelete: SetNull)
+  ascension          Ascension?          @relation(fields: [ascensionId], references: [id], onDelete: SetNull)
+  skillUpgrade       SkillUpgrade?       @relation(fields: [skillUpgradeId], references: [id], onDelete: SetNull)
+  resonatorAscension ResonatorAscension? @relation(fields: [resonatorAscensionId], references: [id], onDelete: SetNull)
+  weaponAscension    WeaponAscension?    @relation(fields: [weaponAscensionId], references: [id], onDelete: SetNull)
+
+  userCharacters     UserCharacter[]
+  banners            Banner[] // N-N implicite avec Banner
+}
+
+// ─────────────────────────────────────────────
+// Utilisateurs
+// Les tables de connexion (Account, Session...) seront ajoutées
+// par la bibliothèque d'authentification ; le mot de passe n'est donc
+// pas stocké ici.
+// ─────────────────────────────────────────────
+
+model User {
+  id              String   @id @default(cuid())
+  username        String   @unique @db.VarChar(30)
+  email           String   @unique @db.VarChar(255)
+  astrite         Int      @default(0)
+  radiant_tide    Int      @default(0)
+  lustrous_tide   Int      @default(0)
+  forging_tide    Int      @default(0)
+  lunite          Int      @default(0)
+  afterglow_coral Int      @default(0)
+  role            Role     @default(USER)
+  createdAt       DateTime @default(now())
+
+  characters          UserCharacter[]
+  weapons             UserWeapon[]
+  ressources          UserRessource[]
+  ascensions          UserAscension[]
+  weaponAscensions    UserWeaponAscension[]
+  resonatorAscensions UserResonatorAscension[]
+  skillUpgrades       UserSkillUpgrade[]
+
+  settings            UserSettings?
+  pities              UserPity[]
+  snapshots           ResourceSnapshot[]
+  plans               PullPlan[]
+}
+
+// ─────────────────────────────────────────────
+// Progression personnelle (calculateur de matériaux)
+// min* = niveau actuel, max* = niveau visé
+// ─────────────────────────────────────────────
+
+model UserCharacter {
+  id          Int    @id @default(autoincrement())
+  userId      String
+  characterId Int
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+
+  minLevel Int @default(1) // 1 à 90
+  maxLevel Int @default(1)
+
+  minNormalAttackLevel Int @default(1) // 1 à 10
+  maxNormalAttackLevel Int @default(1)
+
+  minResonanceSkillLevel Int @default(1)
+  maxResonanceSkillLevel Int @default(1)
+
+  minResonanceLiberationLevel Int @default(1)
+  maxResonanceLiberationLevel Int @default(1)
+
+  minForteCircuitLevel Int @default(1)
+  maxForteCircuitLevel Int @default(1)
+
+  minIntroSkillLevel Int @default(1)
+  maxIntroSkillLevel Int @default(1)
+
+  firstTierTrace1 Boolean @default(false)
+  firstTierTrace2 Boolean @default(false)
+  firstTierTrace3 Boolean @default(false)
+  firstTierTrace4 Boolean @default(false)
+
+  secondTierTrace1 Boolean @default(false)
+  secondTierTrace2 Boolean @default(false)
+  secondTierTrace3 Boolean @default(false)
+  secondTierTrace4 Boolean @default(false)
+
+  firstInherentSkill  Boolean @default(false)
+  secondInherentSkill Boolean @default(false)
+
+  active Boolean @default(true)
+
+  @@unique([userId, characterId])
+}
+
+model UserWeapon {
+  id       Int     @id @default(autoincrement())
+  userId   String
+  weaponId Int
+  user     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weapon   Weapon  @relation(fields: [weaponId], references: [id], onDelete: Cascade)
+
+  minLevel Int     @default(1) // 1 à 90
+  maxLevel Int     @default(1)
+  active   Boolean @default(true)
+
+  @@unique([userId, weaponId])
+}
+
+// ─────────────────────────────────────────────
+// Inventaire personnel (quantités 0 à 9999, à valider avec zod)
+// ─────────────────────────────────────────────
+
+model UserRessource {
+  id          Int       @id @default(autoincrement())
+  userId      String
+  ressourceId Int
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ressource   Ressource @relation(fields: [ressourceId], references: [id], onDelete: Cascade)
+  quantity    Int       @default(0)
+
+  @@unique([userId, ressourceId])
+}
+
+model UserAscension {
+  id          Int       @id @default(autoincrement())
+  userId      String
+  ascensionId Int
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ascension   Ascension @relation(fields: [ascensionId], references: [id], onDelete: Cascade)
+  quantityLf  Int       @default(0)
+  quantityMf  Int       @default(0)
+  quantityHf  Int       @default(0)
+  quantityFf  Int       @default(0)
+
+  @@unique([userId, ascensionId])
+}
+
+model UserWeaponAscension {
+  id                Int             @id @default(autoincrement())
+  userId            String
+  weaponAscensionId Int
+  user              User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weaponAscension   WeaponAscension @relation(fields: [weaponAscensionId], references: [id], onDelete: Cascade)
+  quantityGreen     Int             @default(0)
+  quantityBlue      Int             @default(0)
+  quantityPurple    Int             @default(0)
+  quantityYellow    Int             @default(0)
+
+  @@unique([userId, weaponAscensionId])
+}
+
+model UserResonatorAscension {
+  id                   Int                @id @default(autoincrement())
+  userId               String
+  resonatorAscensionId Int
+  user                 User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resonatorAscension   ResonatorAscension @relation(fields: [resonatorAscensionId], references: [id], onDelete: Cascade)
+  quantity             Int                @default(0)
+
+  @@unique([userId, resonatorAscensionId])
+}
+
+model UserSkillUpgrade {
+  id             Int          @id @default(autoincrement())
+  userId         String
+  skillUpgradeId Int
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skillUpgrade   SkillUpgrade @relation(fields: [skillUpgradeId], references: [id], onDelete: Cascade)
+  quantity       Int          @default(0)
+
+  @@unique([userId, skillUpgradeId])
+}
+
+// ─────────────────────────────────────────────
+// Planificateur de tirages
+// ─────────────────────────────────────────────
+
+model Banner {
+  id         Int         @id @default(autoincrement())
+  name       String
+  kind       BannerKind
+  startsAt   DateTime
+  endsAt     DateTime
+  hardPity   Int
+  characters Character[] // personnages à l'affiche
+  weapons    Weapon[]    // armes à l'affiche
+  plans      PullPlan[]
+
+  @@index([startsAt])
+}
+
+// 1-1 avec User : réglages du calculateur
+model UserSettings {
+  userId        String   @id
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dailyIncome   Int      @default(0)
+  weeklyIncome  Int      @default(0)
+  monthlyIncome Int      @default(0)
+  pullCost      Int
+  scenario      Scenario @default(AVERAGE)
+}
+
+// 1-N : historique des ressources de tirage, pour la courbe de progression
+model ResourceSnapshot {
+  id         Int      @id @default(autoincrement())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  currency   Int
+  tickets    Int      @default(0)
+  recordedAt DateTime @default(now())
+
+  @@index([userId, recordedAt])
+}
+
+// Pitié actuelle par joueur et par type de bannière
+model UserPity {
+  id         Int        @id @default(autoincrement())
+  userId     String
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind       BannerKind
+  current    Int        @default(0)
+  guaranteed Boolean    @default(false)
+
+  @@unique([userId, kind])
+}
+
+// N-N explicite User <-> Banner : le planner de chacun
+model PullPlan {
+  id           Int        @id @default(autoincrement())
+  userId       String
+  bannerId     Int
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  banner       Banner     @relation(fields: [bannerId], references: [id], onDelete: Cascade)
+  status       PlanStatus @default(PLANNED)
+  plannedPulls Int        @default(0)
+  note         String?
+
+  @@unique([userId, bannerId])
+}
