@@ -112,7 +112,7 @@ async function main() {
   }
   const djangoUserId = Number(djangoUserIdArg ?? 1);
 
-  const user = await prisma.user.findUnique({ where: { username } });
+  const user = await prisma.user.findUnique({ where: { username: username.toLowerCase() } });
   if (!user) {
     throw new Error(
       `Aucun compte "${username}" dans la nouvelle base. Créez-le d'abord via l'inscription du site.`,
