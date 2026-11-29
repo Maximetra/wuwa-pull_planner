@@ -86,4 +86,9 @@ export interface ProgressionData {
   inventory: Record<string, InventoryTarget>;
   characterSetups: CharacterSetup[];
   weaponSetups: WeaponSetup[];
+  /** Listes affichées dans la barre de filtres. */
+  filters: {
+    elements: { id: number; name: string; image: string }[];
+    weaponTypes: { id: number; name: string; image: string }[];
+  };
 }

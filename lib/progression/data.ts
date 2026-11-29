@@ -89,6 +89,8 @@ export async function getProgression(userId: string): Promise<ProgressionData> {
     userWeaponAscensions,
     userResonatorAscensions,
     userSkillUpgrades,
+    elementList,
+    weaponTypeList,
   ] = await Promise.all([
     prisma.userCharacter.findMany({ where: { userId }, orderBy: { id: "asc" } }),
     prisma.userWeapon.findMany({ where: { userId }, orderBy: { id: "asc" } }),
@@ -107,6 +109,8 @@ export async function getProgression(userId: string): Promise<ProgressionData> {
     prisma.userWeaponAscension.findMany({ where: { userId } }),
     prisma.userResonatorAscension.findMany({ where: { userId } }),
     prisma.userSkillUpgrade.findMany({ where: { userId } }),
+    prisma.element.findMany({ orderBy: { id: "asc" } }),
+    prisma.weaponType.findMany({ orderBy: { id: "asc" } }),
   ]);
 
   // ── Inventaire du joueur ───────────────────────────────────────────────
@@ -355,6 +359,10 @@ export async function getProgression(userId: string): Promise<ProgressionData> {
     characters: characterCards,
     weapons: weaponCards,
     inventory,
+    filters: {
+      elements: elementList.map(({ id, name, image }) => ({ id, name, image })),
+      weaponTypes: weaponTypeList.map(({ id, name, image }) => ({ id, name, image })),
+    },
     characterSetups: characters.map((c) => ({
       id: c.id,
       name: c.name,

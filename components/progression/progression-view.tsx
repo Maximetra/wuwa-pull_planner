@@ -12,6 +12,7 @@ import {
 } from "@/app/(app)/progression/actions";
 import type { Chip, ProgressionData } from "@/lib/progression/types";
 import { CharacterSetupModal } from "./character-setup-modal";
+import { DEFAULT_FILTERS, FilterBar, type FilterState } from "./filter-bar";
 import { ConfirmModal } from "./confirm-modal";
 import { InventoryModal } from "./inventory-modal";
 import { PlanCard } from "./plan-card";
@@ -31,6 +32,8 @@ type ModalState =
 
 export function ProgressionView({ data }: { data: ProgressionData }) {
   const [modal, setModal] = useState<ModalState>(null);
+  // TODO : appliquer `filters` (filtres et tri) à data.characters et data.weapons
+  const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
   const [pending, startTransition] = useTransition();
 
   const close = () => setModal(null);
@@ -114,6 +117,12 @@ export function ProgressionView({ data }: { data: ProgressionData }) {
           title="Résumé des améliorations de compétence"
           chips={s.skillUpgrades}
           onChipClick={openInventory}
+        />
+        <FilterBar
+          elements={data.filters.elements}
+          weaponTypes={data.filters.weaponTypes}
+          value={filters}
+          onChange={setFilters}
         />
 
         {data.characters.length > 0 && (
