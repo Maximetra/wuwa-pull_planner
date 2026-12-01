@@ -8,23 +8,6 @@ datasource db {
   provider = "postgresql"
 }
 
-enum BannerKind {
-  CHARACTER
-  WEAPON
-}
-
-enum PlanStatus {
-  PLANNED
-  SKIPPED
-  DONE
-}
-
-enum Scenario {
-  BEST
-  AVERAGE
-  WORST
-}
-
 // ─────────────────────────────────────────────
 // Catalogue (données gérées par l'admin)
 // Les ids restent des Int auto-incrémentés, comme sous Django,
@@ -180,12 +163,6 @@ model Character {
 model User {
   id              String   @id @default(cuid())
   email           String   @unique @db.VarChar(255)
-  astrite         Int      @default(0)
-  radiant_tide    Int      @default(0)
-  lustrous_tide   Int      @default(0)
-  forging_tide    Int      @default(0)
-  lunite          Int      @default(0)
-  afterglow_coral Int      @default(0)
   createdAt       DateTime @default(now())
 
   characters          UserCharacter[]
@@ -195,11 +172,10 @@ model User {
   weaponAscensions    UserWeaponAscension[]
   resonatorAscensions UserResonatorAscension[]
   skillUpgrades       UserSkillUpgrade[]
+  extraIncomes        ExtraIncome[]
+  plannerSettings     PlannerSettings?
 
-  settings        UserSettings?
-  pities          UserPity[]
-  snapshots       ResourceSnapshot[]
-  plans           PullPlan[]
+  pullPlans       PullPlan[]
   name            String
   emailVerified   Boolean            @default(false)
   image           String?
@@ -344,77 +320,6 @@ model UserSkillUpgrade {
   @@unique([userId, skillUpgradeId])
 }
 
-// ─────────────────────────────────────────────
-// Planificateur de tirages
-// ─────────────────────────────────────────────
-
-model Banner {
-  id         Int         @id @default(autoincrement())
-  name       String
-  kind       BannerKind
-  startsAt   DateTime
-  endsAt     DateTime
-  hardPity   Int
-  characters Character[] // personnages à l'affiche
-  weapons    Weapon[] // armes à l'affiche
-  plans      PullPlan[]
-
-  @@index([startsAt])
-}
-
-// 1-1 avec User : réglages du calculateur
-
-model UserSettings {
-  userId        String   @id
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  dailyIncome   Int      @default(0)
-  weeklyIncome  Int      @default(0)
-  monthlyIncome Int      @default(0)
-  pullCost      Int
-  scenario      Scenario @default(AVERAGE)
-}
-
-// 1-N : historique des ressources de tirage, pour la courbe de progression
-
-model ResourceSnapshot {
-  id         Int      @id @default(autoincrement())
-  userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  currency   Int
-  tickets    Int      @default(0)
-  recordedAt DateTime @default(now())
-
-  @@index([userId, recordedAt])
-}
-
-// Pitié actuelle par joueur et par type de bannière
-
-model UserPity {
-  id         Int        @id @default(autoincrement())
-  userId     String
-  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  kind       BannerKind
-  current    Int        @default(0)
-  guaranteed Boolean    @default(false)
-
-  @@unique([userId, kind])
-}
-
-// N-N explicite User <-> Banner : le planner de chacun
-
-model PullPlan {
-  id           Int        @id @default(autoincrement())
-  userId       String
-  bannerId     Int
-  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  banner       Banner     @relation(fields: [bannerId], references: [id], onDelete: Cascade)
-  status       PlanStatus @default(PLANNED)
-  plannedPulls Int        @default(0)
-  note         String?
-
-  @@unique([userId, bannerId])
-}
-
 model Session {
   id             String   @id
   expiresAt      DateTime
@@ -463,3 +368,119 @@ model Verification {
   @@index([identifier])
   @@map("verification")
 }
+
+// ─────────────────────────────────────────────────────────────────────────
+// Planificateur de tirages : à AJOUTER à prisma/schema.prisma
+// (voir la liste des modifications à faire sur les modèles existants)
+// ─────────────────────────────────────────────────────────────────────────
+
+enum PlannerScenario {
+  BEST
+  AVERAGE
+  WORST
+}
+
+enum ExtraIncomeType {
+  ASTRITE
+  RADIANT_TIDE
+  FORGING_TIDE
+  LUNITE
+}
+
+enum ExtraIncomeFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+  PER_VERSION
+  ONCE
+}
+
+/// Une version du jeu (42 jours) : seul le jour de démarrage est saisi,
+/// les horaires (5 h / 10 h / 23 h, heure de Paris) sont calculés dans lib/pulls/schedule.ts.
+model Version {
+  id       Int      @id @default(autoincrement())
+  name     String   @unique @db.VarChar(10)
+  startsOn DateTime @db.Date
+  banners  Banner[]
+}
+
+/// Une moitié de version : toujours un personnage ET une arme (nouveaux ou reruns).
+model Banner {
+  id          Int       @id @default(autoincrement())
+  versionId   Int
+  phase       Int // 1 ou 2
+  characterId Int
+  weaponId    Int
+  version     Version   @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Restrict)
+  weapon      Weapon    @relation(fields: [weaponId], references: [id], onDelete: Restrict)
+  plans       PullPlan[]
+
+  @@unique([versionId, phase])
+}
+
+/// Réglages et ressources de chaque joueur (remplace les champs ajoutés sur User).
+model PlannerSettings {
+  userId String @id
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Ressources actuelles
+  astrite        Int @default(0)
+  lunite         Int @default(0)
+  radiantTide    Int @default(0)
+  lustrousTide   Int @default(0)
+  forgingTide    Int @default(0)
+  afterglowCoral Int @default(0)
+
+  // Pitié
+  characterPity       Int     @default(0)
+  characterGuaranteed Boolean @default(false)
+  weaponPity          Int     @default(0)
+
+  // Revenus
+  dailyAstrite        Int     @default(60)
+  versionAstrite      Int     @default(11500)
+  subscriptionEnabled Boolean @default(false)
+  subscriptionAstrite Int     @default(90)
+
+  // Options
+  convertCoralToTides    Boolean         @default(false)
+  convertCoralToWaveband Boolean         @default(false)
+  scenario               PlannerScenario @default(AVERAGE)
+  showSpoilers           Boolean         @default(false)
+  includeReruns          Boolean         @default(true)
+}
+
+model ExtraIncome {
+  id        Int                  @id @default(autoincrement())
+  userId    String
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      ExtraIncomeType
+  amount    Int
+  frequency ExtraIncomeFrequency
+  onceAt    DateTime?
+
+  @@index([userId])
+}
+
+/// Le plan d'un joueur pour une bannière (absent = bannière non choisie).
+model PullPlan {
+  id       Int    @id @default(autoincrement())
+  userId   String
+  bannerId Int
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  banner   Banner @relation(fields: [bannerId], references: [id], onDelete: Cascade)
+
+  characterOwned  Int @default(0) // exemplaires déjà possédés (0 à 7)
+  characterTarget Int @default(1) // exemplaires visés au total (0 à 7)
+  weaponOwned     Int @default(0) // 0 à 5
+  weaponTarget    Int @default(0) // 0 à 5
+
+  // Achats prévus pendant cette bannière
+  extraLunite      Int @default(0)
+  extraRadiantTide Int @default(0)
+  extraForgingTide Int @default(0)
+
+  @@unique([userId, bannerId])
+}
+

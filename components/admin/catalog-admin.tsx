@@ -19,10 +19,11 @@ export function CatalogAdmin({ rows }: { rows: Record<EntityKey, Row[]> }) {
   const [pending, startTransition] = useTransition();
 
   const def = ENTITIES[active];
+  const labelOf = (row: Row) => def.display?.(row, rows) ?? String(row[def.titleField] ?? "—");
+  const thumbOf = (row: Row) =>
+    def.thumb?.(row, rows) ?? (def.imageField && row[def.imageField] ? String(row[def.imageField]) : null);
   const q = query.trim().toLowerCase();
-  const visible = rows[active].filter((row) =>
-    String(row[def.titleField] ?? "").toLowerCase().includes(q),
-  );
+  const visible = rows[active].filter((row) => labelOf(row).toLowerCase().includes(q));
 
   const confirmDelete = (row: Row) => {
     setError(null);
@@ -86,9 +87,9 @@ export function CatalogAdmin({ rows }: { rows: Record<EntityKey, Row[]> }) {
               key={row.id}
               className="flex items-center gap-3 rounded-lg border-b-2 border-b-red-900 bg-[#232323] p-3"
             >
-              {def.imageField && row[def.imageField] ? (
+              {thumbOf(row) ? (
                 <img
-                  src={String(row[def.imageField])}
+                  src={thumbOf(row)!}
                   alt=""
                   className="size-12 shrink-0 rounded-md bg-black/30 object-contain"
                 />
@@ -96,7 +97,7 @@ export function CatalogAdmin({ rows }: { rows: Record<EntityKey, Row[]> }) {
                 <div className="size-12 shrink-0 rounded-md bg-black/30" />
               )}
               <div className="min-w-0 flex-1">
-                <div className="truncate font-semibold">{String(row[def.titleField] ?? "—")}</div>
+                <div className="truncate font-semibold">{labelOf(row)}</div>
                 <div className="text-xs text-white/50">#{row.id}</div>
               </div>
               <button
@@ -146,7 +147,7 @@ export function CatalogAdmin({ rows }: { rows: Record<EntityKey, Row[]> }) {
         >
           <div className="flex flex-col gap-3 text-center">
             <p>
-              Voulez-vous vraiment supprimer <strong>{String(modal.row[def.titleField])}</strong> ?
+              Voulez-vous vraiment supprimer <strong>{labelOf(modal.row)}</strong> ?
             </p>
             {def.hasUserData && (
               <p className="text-sm text-amber-300">

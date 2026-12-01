@@ -21,7 +21,7 @@ const delegateFor = (key: EntityKey) => (prisma as unknown as Record<EntityKey, 
 
 function describeError(error: unknown): string {
   const code = (error as { code?: string } | null)?.code;
-  if (code === "P2002") return "Un élément avec ce nom (ou cette image) existe déjà.";
+  if (code === "P2002") return "Cet élément existe déjà (même nom, même image, ou même version et même moitié).";
   if (code === "P2003") return "Une des références choisies n'existe pas.";
   if (code === "P2025") return "Élément introuvable.";
   return (error as { message?: string } | null)?.message ?? "L'opération a échoué.";
@@ -69,6 +69,9 @@ export async function deleteEntity(key: EntityKey, id: number): Promise<ActionRe
     revalidatePath("/progression");
     return ok();
   } catch (error) {
+    if ((error as { code?: string } | null)?.code === "P2003") {
+      return fail("Suppression impossible : cet élément est encore utilisé (par une bannière, par exemple).");
+    }
     return fail(describeError(error));
   }
 }
