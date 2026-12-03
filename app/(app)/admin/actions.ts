@@ -19,9 +19,13 @@ type Delegate = {
 
 const delegateFor = (key: EntityKey) => (prisma as unknown as Record<EntityKey, Delegate>)[key];
 
-function describeError(error: unknown): string {
+function describeError(error: unknown, key?: EntityKey): string {
   const code = (error as { code?: string } | null)?.code;
-  if (code === "P2002") return "Cet élément existe déjà (même nom, même image, ou même version et même moitié).";
+  if (code === "P2002") {
+    return key === "banner"
+      ? "Ce personnage est déjà dans une bannière de cette partie de cette version."
+      : "Cet élément existe déjà (même nom ou même image).";
+  }
   if (code === "P2003") return "Une des références choisies n'existe pas.";
   if (code === "P2025") return "Élément introuvable.";
   return (error as { message?: string } | null)?.message ?? "L'opération a échoué.";
@@ -54,7 +58,7 @@ export async function saveEntity(
     revalidatePath("/progression");
     return ok();
   } catch (error) {
-    return fail(describeError(error));
+    return fail(describeError(error, key));
   }
 }
 

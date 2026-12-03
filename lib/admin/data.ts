@@ -15,6 +15,8 @@ function serialize(def: EntityDef, row: Record<string, unknown>): Row {
   return out;
 }
 
+const collator = new Intl.Collator("fr", { numeric: true });
+
 /** Toutes les lignes de toutes les tables du catalogue (les plus récentes d'abord). */
 export async function getCatalogRows(): Promise<Record<EntityKey, Row[]>> {
   const delegates = prisma as unknown as Record<EntityKey, Delegate>;
@@ -24,7 +26,24 @@ export async function getCatalogRows(): Promise<Record<EntityKey, Row[]>> {
       return [key, rows.map((row) => serialize(ENTITIES[key], row))] as const;
     }),
   );
-  return Object.fromEntries(entries) as Record<EntityKey, Row[]>;
+  const result = Object.fromEntries(entries) as Record<EntityKey, Row[]>;
+
+  // Versions : nom décroissant (3.10 avant 3.9, numérique et non alphabétique)
+  const versionName = new Map(result.version.map((v) => [v.id, String(v.name)]));
+  result.version.sort((a, b) => collator.compare(String(b.name), String(a.name)));
+
+  // Bannières : version décroissante, puis partie 1 avant partie 2, puis ordre de création
+  result.banner.sort(
+    (a, b) =>
+      collator.compare(
+        versionName.get(b.versionId as number) ?? "",
+        versionName.get(a.versionId as number) ?? "",
+      ) ||
+      Number(b.phase) - Number(a.phase) ||
+      b.id - a.id,
+  );
+
+  return result;
 }
 
 export async function getPlayers(): Promise<PlayerRow[]> {
