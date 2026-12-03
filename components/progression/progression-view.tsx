@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
+import { applyFilters } from "@/lib/progression/filter";
 import {
   removeCharacter,
   removeWeapon,
@@ -32,8 +33,15 @@ type ModalState =
 
 export function ProgressionView({ data }: { data: ProgressionData }) {
   const [modal, setModal] = useState<ModalState>(null);
-  // TODO : appliquer `filters` (filtres et tri) à data.characters et data.weapons
+
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
+
+  const characters = useMemo(
+    () => applyFilters(data.characters, filters),
+    [data.characters, filters],
+  );
+  const weapons = useMemo(() => applyFilters(data.weapons, filters), [data.weapons, filters]);
+
   const [pending, startTransition] = useTransition();
 
   const close = () => setModal(null);
@@ -129,7 +137,7 @@ export function ProgressionView({ data }: { data: ProgressionData }) {
           <>
             <h2 className="text-xl font-semibold">Progression des personnages</h2>
             <section className="grid grid-cols-1 gap-4 pb-6 md:grid-cols-[repeat(auto-fill,minmax(320px,1fr))]">
-              {data.characters.map((card) => (
+              {characters.map((card) => (
                 <PlanCard
                   key={card.id}
                   card={card}
@@ -147,7 +155,7 @@ export function ProgressionView({ data }: { data: ProgressionData }) {
           <>
             <h2 className="text-xl font-semibold">Progression des armes</h2>
             <section className="grid grid-cols-1 gap-4 pb-6 md:grid-cols-[repeat(auto-fill,minmax(320px,1fr))]">
-              {data.weapons.map((card) => (
+              {weapons.map((card) => (
                 <PlanCard
                   key={card.id}
                   card={card}

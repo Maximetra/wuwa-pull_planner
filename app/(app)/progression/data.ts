@@ -266,6 +266,9 @@ export async function getProgression(userId: string): Promise<ProgressionData> {
     image: c.image,
     active: uc.active,
     rarity: c.rarity,
+    element: c.element?.name ?? null,
+    weaponType: c.weaponType?.name ?? null,
+    releaseDate: c.releaseDate.getTime(),
     icons: [c.element, c.weaponType]
       .filter((x): x is NonNullable<typeof x> => x != null)
       .map((x) => ({ name: x.name, image: x.image })),
@@ -301,6 +304,9 @@ export async function getProgression(userId: string): Promise<ProgressionData> {
     image: w.image,
     active: uw.active,
     rarity: w.rarity,
+    element: null,
+    weaponType: w.weaponType?.name ?? null,
+    releaseDate: w.releaseDate.getTime(),
     icons: w.weaponType ? [{ name: w.weaponType.name, image: w.weaponType.image }] : [],
     chips: [
       ...ascensionChips(totals, w.ascensionId, true),

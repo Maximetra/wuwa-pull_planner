@@ -43,6 +43,9 @@ export interface PlanCard {
   image: string;
   active: boolean;
   rarity: number;
+  element: string | null;
+  weaponType: string | null;
+  releaseDate: number;
   icons: { name: string; image: string }[];
   chips: Chip[];
   details: [label: string, value: string][];
