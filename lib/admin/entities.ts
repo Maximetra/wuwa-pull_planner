@@ -44,13 +44,24 @@ export interface EntityDef {
   plural: string;
   titleField: string;
   imageField?: string;
-  /** Supprimer une ligne efface aussi des données de joueurs (inventaires, progression). */
+  /** Libellé calculé à partir de la ligne et des autres tables (remplace titleField dans la liste). */
+  display?: (row: Row, rows: Record<EntityKey, Row[]>) => string;
+  /** Miniature calculée (remplace imageField dans la liste). */
+  thumb?: (row: Row, rows: Record<EntityKey, Row[]>) => string | null;
   hasUserData: boolean;
   fields: FieldDef[];
 }
 
 /** Une ligne du catalogue, prête à être envoyée au navigateur (dates en AAAA-MM-JJ). */
 export type Row = { id: number } & Record<string, string | number | null>;
+
+type Rows = Record<EntityKey, Row[]>;
+
+/** Valeur d'un champ d'une ligne liée (par exemple le nom du personnage d'une bannière). */
+const lookup = (rows: Rows, key: EntityKey, id: unknown, field = "name") => {
+  const found = rows[key].find((r) => r.id === id);
+  return found?.[field] != null ? String(found[field]) : "?";
+};
 
 const nameImage: FieldDef[] = [
   { name: "name", label: "Nom", type: "text", maxLength: 30 },
@@ -238,17 +249,22 @@ export const ENTITIES: Record<EntityKey, EntityDef> = {
   },
   banner: {
     key: "banner",
-    label: "Bannière de départ",
-    plural: "Bannières de départ",
-    titleField: "versionId",
-    imageField: "image",
+    label: "Bannière",
+    plural: "Bannières",
+    titleField: "id",
     hasUserData: false,
+    display: (row, rows) =>
+      `v${lookup(rows, "version", row.versionId)} · partie ${row.phase} · ${lookup(rows, "character", row.characterId)}`,
+    thumb: (row, rows) => {
+      const image = rows.character.find((r) => r.id === row.characterId)?.image;
+      return image ? String(image) : null;
+    },
     fields: [
       relation("versionId", "Version", "version"),
       phase,
       relation("characterId", "Personnage", "character"),
       relation("weaponId", "Arme", "weapon"),
-    ]
+    ],
   },
 };
 
