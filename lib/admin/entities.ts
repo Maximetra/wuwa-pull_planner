@@ -16,6 +16,8 @@ export const ENTITY_KEYS = [
   "weaponAscension",
   "resonatorAscension",
   "skillUpgrade",
+  "version",
+  "banner",
 ] as const;
 
 export type EntityKey = (typeof ENTITY_KEYS)[number];
@@ -71,6 +73,15 @@ const rarity: FieldDef = {
   min: 1,
   max: 5,
   defaultValue: 5,
+};
+
+const phase: FieldDef = {
+  name: "phase",
+  label: "Partie",
+  type: "int",
+  min: 1,
+  max: 2,
+  defaultValue: 1,
 };
 
 export const ENTITIES: Record<EntityKey, EntityDef> = {
@@ -212,6 +223,32 @@ export const ENTITIES: Record<EntityKey, EntityDef> = {
     imageField: "image",
     hasUserData: true,
     fields: nameImage,
+  },
+  version: {
+    key: "version",
+    label: "Version",
+    plural: "Versions",
+    titleField: "name",
+    imageField: "image",
+    hasUserData: false,
+    fields: [
+      { name: "name", label: "Nom", type: "text", maxLength: 30 },
+      { name: "startsOn", label: "Date de sortie", type: "date" },
+    ]
+  },
+  banner: {
+    key: "banner",
+    label: "Bannière de départ",
+    plural: "Bannières de départ",
+    titleField: "versionId",
+    imageField: "image",
+    hasUserData: false,
+    fields: [
+      relation("versionId", "Version", "version"),
+      phase,
+      relation("characterId", "Personnage", "character"),
+      relation("weaponId", "Arme", "weapon"),
+    ]
   },
 };
 

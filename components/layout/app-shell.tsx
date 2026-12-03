@@ -16,6 +16,11 @@ const TOOLS: NavItem[] = [
     label: "Progression",
     icon: icon("M4 20V10M10 20V4M16 20v-7M22 20H2"),
   },
+  {
+    href: "/tirages",
+    label: "Tirages",
+    icon: icon("M23 6l-9.5 9.5-5-5L1 18M17 6h6v6"),
+  },
 ];
 
 /**
