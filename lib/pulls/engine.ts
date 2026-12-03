@@ -230,18 +230,16 @@ export function simulate(input: SimulationInput): Simulation {
         }
 
         const astriteNeeded = (restCharacter + restWeapon) * TIDE_COST;
-        const funded = s.astrite >= astriteNeeded;
+        const missingAstrite = Math.max(0, astriteNeeded - s.astrite); // calculé AVANT la dépense
+        const funded = missingAstrite === 0;
 
-        if (funded) {
-          s.radiantTide -= radiantUsed;
-          s.forgingTide -= forgingUsed;
-          s.coral -= coralTides * CORAL_PER_TIDE;
-          s.astrite -= astriteNeeded;
-          if (characterCopies > 0) characterState = character.next;
-          if (weaponCopies > 0) weaponState = weapon.next;
-        }
-
-        const missingAstrite = funded ? 0 : astriteNeeded - s.astrite;
+        // On dépense toujours : si les ressources manquent, l'Astrite passe sous 0 (dette).
+        s.radiantTide -= radiantUsed;
+        s.forgingTide -= forgingUsed;
+        s.coral -= coralTides * CORAL_PER_TIDE;
+        s.astrite -= astriteNeeded;
+        if (characterCopies > 0) characterState = character.next;
+        if (weaponCopies > 0) weaponState = weapon.next;
         results.push({
           bannerId: e.bannerId,
           at: e.at,

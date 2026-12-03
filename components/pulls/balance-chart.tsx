@@ -3,10 +3,10 @@
 import { useEffect, useRef } from "react";
 import * as echarts from "echarts/core";
 import { LineChart } from "echarts/charts";
-import { GridComponent, MarkPointComponent, TooltipComponent } from "echarts/components";
+import { GridComponent, MarkLineComponent, MarkPointComponent, TooltipComponent } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
 
-echarts.use([LineChart, GridComponent, MarkPointComponent, TooltipComponent, CanvasRenderer]);
+echarts.use([LineChart, GridComponent, MarkLineComponent, MarkPointComponent, TooltipComponent, CanvasRenderer]);
 
 export interface ChartMarker {
   t: number;
@@ -16,6 +16,19 @@ export interface ChartMarker {
 }
 
 const formatNumber = (n: number) => n.toLocaleString("fr-FR");
+
+export function withZeroCrossings(points: { t: number; value: number }[]) {
+  const out: { t: number; value: number }[] = [];
+  points.forEach((p, i) => {
+    const prev = points[i - 1];
+    if (prev && prev.value * p.value < 0) {
+      const ratio = prev.value / (prev.value - p.value);
+      out.push({ t: prev.t + ratio * (p.t - prev.t), value: 0 });
+    }
+    out.push(p);
+  });
+  return out;
+}
 
 /** Courbe unique des ressources en Astrite équivalent, avec les tirages prévus en repères. */
 export function BalanceChart({
@@ -43,6 +56,10 @@ export function BalanceChart({
   }, []);
 
   useEffect(() => {
+    const crossed = withZeroCrossings(points);
+    const positive = crossed.map((p) => [p.t, Math.max(0, p.value)]);
+    const negative = crossed.map((p) => [p.t, Math.min(0, p.value)]);
+
     chartRef.current?.setOption(
       {
         backgroundColor: "transparent",
@@ -53,8 +70,10 @@ export function BalanceChart({
           borderColor: "#444",
           textStyle: { color: "#fff" },
           formatter: (params: unknown) => {
-            const first = (Array.isArray(params) ? params[0] : params) as { value: [number, number] };
-            const [t, value] = first.value;
+            const list = (Array.isArray(params) ? params : [params]) as { value: [number, number] }[];
+            const t = list[0].value[0];
+            // une des deux séries vaut toujours 0 : la somme donne la vraie valeur
+            const value = list.reduce((sum, item) => sum + item.value[1], 0);
             const date = new Date(t).toLocaleString("fr-FR", {
               timeZone: "Europe/Paris",
               day: "numeric",
@@ -62,7 +81,9 @@ export function BalanceChart({
               hour: "2-digit",
               minute: "2-digit",
             });
-            return `${date}<br/>${formatNumber(Math.round(value))} Astrite ≈ ${Math.floor(value / 160)} tirages`;
+            return value < 0
+              ? `${date}<br/><span style="color:#f87171">Manque ${formatNumber(Math.round(-value))} Astrite ≈ ${Math.ceil(-value / 160)} tirages</span>`
+              : `${date}<br/>${formatNumber(Math.round(value))} Astrite ≈ ${Math.floor(value / 160)} tirages`;
           },
         },
         xAxis: {
@@ -81,7 +102,6 @@ export function BalanceChart({
         },
         yAxis: {
           type: "value",
-          min: 0,
           name: "Astrite équivalent",
           nameTextStyle: { color: "#aaa", align: "left" },
           splitLine: { lineStyle: { color: "rgba(255,255,255,0.08)" } },
@@ -89,10 +109,12 @@ export function BalanceChart({
         },
         series: [
           {
+            name: "Disponible",
             type: "line",
             showSymbol: false,
-            data: points.map((p) => [p.t, p.value]),
+            data: positive,
             lineStyle: { color: "#4ade80", width: 2 },
+            itemStyle: { color: "#4ade80" },
             areaStyle: { color: "rgba(74,222,128,0.15)" },
             markPoint: {
               animation: false,
@@ -105,6 +127,22 @@ export function BalanceChart({
                 label: { show: !m.image, formatter: "?", color: "#fff" },
               })),
             },
+            markLine: {
+              silent: true,
+              symbol: "none",
+              label: { show: false },
+              lineStyle: { color: "#888", type: "dashed" },
+              data: [{ yAxis: 0 }],
+            },
+          },
+          {
+            name: "Manque",
+            type: "line",
+            showSymbol: false,
+            data: negative,
+            lineStyle: { color: "#ef4444", width: 2 },
+            itemStyle: { color: "#ef4444" },
+            areaStyle: { color: "rgba(239,68,68,0.25)" },
           },
         ],
       },

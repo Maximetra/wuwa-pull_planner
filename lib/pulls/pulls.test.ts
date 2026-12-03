@@ -174,13 +174,13 @@ describe("simulation", () => {
     expect(e.after.radiantTide).toBe(0);
   });
 
-  it("une bannière non financée indique ce qui manque et ne dépense rien", () => {
+  it("une bannière non financée indique ce qui manque et qu'il dépense", () => {
     const r = run(settings({ astrite: 1000, dailyAstrite: 60 }), [entry()]);
     const e = r.entries[0];
     expect(e.funded).toBe(false);
     expect(e.missingAstrite).toBe(80 * 160 - 1060);
     expect(e.missingPulls).toBe(74);
-    expect(e.after.astrite).toBe(1060);
+    expect(e.after.astrite).toBe(1060 - 80 * 160);
   });
 
   it("convertit les Coraux en Tides si l'option est cochée", () => {
