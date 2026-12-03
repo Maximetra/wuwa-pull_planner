@@ -404,7 +404,8 @@ model Version {
   banners  Banner[]
 }
 
-/// Une moitié de version : toujours un personnage ET une arme (nouveaux ou reruns).
+/// Une bannière (personnage + arme). Une moitié de version peut en avoir plusieurs
+/// (par exemple un nouveau personnage et deux reruns) : elles se terminent toutes en même temps.
 model Banner {
   id          Int       @id @default(autoincrement())
   versionId   Int
@@ -416,7 +417,8 @@ model Banner {
   weapon      Weapon    @relation(fields: [weaponId], references: [id], onDelete: Restrict)
   plans       PullPlan[]
 
-  @@unique([versionId, phase])
+  @@unique([versionId, phase, characterId])
+  @@index([versionId, phase])
 }
 
 /// Réglages et ressources de chaque joueur (remplace les champs ajoutés sur User).

@@ -22,7 +22,7 @@ export async function getPlannerData(userId: string, now: Date): Promise<Planner
     prisma.version.findMany({
       orderBy: { startsOn: "asc" },
       include: {
-        banners: { include: { character: true, weapon: true }, orderBy: { phase: "asc" } },
+        banners: { include: { character: true, weapon: true }, orderBy: [{ phase: "asc" }, { id: "asc" }] },
       },
     }),
   ]);
@@ -90,7 +90,13 @@ export async function getPlannerData(userId: string, now: Date): Promise<Planner
       });
     }
   }
-  banners.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+
+  banners.sort(
+    (a, b) =>
+      a.startsAt.localeCompare(b.startsAt) ||
+      Number(a.isRerun) - Number(b.isRerun) || // nouveau personnage avant les reruns
+      a.id - b.id,
+  );
 
   const bannerIds = new Set(banners.map((b) => b.id));
   const plans: Record<number, PlanState> = {};

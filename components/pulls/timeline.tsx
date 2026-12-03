@@ -90,6 +90,14 @@ export function Timeline({
 }) {
   const now = Date.parse(nowIso);
 
+  const groups: { key: string; banners: BannerView[] }[] = [];
+  for (const banner of banners) {
+    const key = `${banner.versionName}-${banner.phase}`;
+    const last = groups[groups.length - 1];
+    if (last && last.key === key) last.banners.push(banner);
+    else groups.push({ key, banners: [banner] });
+  }
+
   return (
     <Card title="Bannières à venir">
       <p className="mb-3 text-xs text-white/50">
@@ -102,21 +110,25 @@ export function Timeline({
           (Administration, Catalogue).
         </p>
       ) : (
-        <div className="flex gap-3 overflow-x-auto pb-2">
-          {banners.map((banner) => {
-            const selected = Boolean(plans[banner.id]);
-            const hidden = banner.isSpoiler && !showSpoilers && !selected;
-            return (
-              <BannerCard
-                key={banner.id}
-                banner={banner}
-                selected={selected}
-                hidden={hidden}
-                now={now}
-                onClick={() => onToggle(banner.id)}
-              />
-            );
-          })}
+        <div className="flex gap-4 overflow-x-auto pb-2">
+          {groups.map((group) => (
+            <div key={group.key} className="flex shrink-0 gap-3 rounded-xl border border-white/10 p-2">
+              {group.banners.map((banner) => {
+                const selected = Boolean(plans[banner.id]);
+                const hidden = banner.isSpoiler && !showSpoilers && !selected;
+                return (
+                  <BannerCard
+                    key={banner.id}
+                    banner={banner}
+                    selected={selected}
+                    hidden={hidden}
+                    now={now}
+                    onClick={() => onToggle(banner.id)}
+                  />
+                );
+              })}
+            </div>
+          ))}
         </div>
       )}
     </Card>
