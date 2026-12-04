@@ -72,9 +72,9 @@ function GuideCard() {
           <p>
             Heure de Paris. Une version dure 42 jours : mise à jour à 5 h, seconde moitié à 10 h (la
             première bannière se termine alors), fin de version à 23 h. Les tirages sont dépensés à la fin
-            de chaque bannière. Les quotidiennes arrivent chaque jour à 5 h ; le revenu de version au
-            démarrage de la version ; l&apos;abonnement ajoute ses Astrite chaque jour. Une bannière non
-            financée n&apos;est pas déduite : le manque est indiqué.
+            de chaque bannière. Les quotidiennes arrivent chaque jour à 5 h ; le revenu de version : 75 % 
+            au démarrage de la version, 25 % au début de la seconde moitié ; l&apos;abonnement ajoute ses
+            Astrite chaque jour. Une bannière non financée n&apos;est pas déduite : le manque est indiqué.
           </p>
         </div>
         <p className="text-xs text-white/50">
@@ -145,10 +145,11 @@ export function PlannerView({ data }: { data: PlannerData }) {
       settings,
       extraIncomes: extraIncomes.map(toEngineIncome),
       versionStarts: data.versionStarts.map((s) => new Date(s)),
+      versionPhase2Starts: data.versionPhase2Starts.map((s) => new Date(s)),
       entries,
       horizon,
     });
-  }, [now, settings, extraIncomes, plans, visible, horizon, data.versionStarts]);
+  }, [now, settings, extraIncomes, plans, visible, horizon, data.versionStarts, data.versionPhase2Starts]);
 
   const bannerById = useMemo(() => new Map(data.banners.map((b) => [b.id, b])), [data.banners]);
   const resultById = useMemo(

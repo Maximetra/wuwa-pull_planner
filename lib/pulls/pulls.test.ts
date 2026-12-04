@@ -280,9 +280,11 @@ describe("simulation", () => {
         { type: "ASTRITE", amount: 1000, frequency: "ONCE", onceAt: new Date("2026-12-02T12:00:00Z") },
       ],
       versionStarts: [new Date("2026-12-03T04:00:00Z")],
+      versionPhase2Starts: [new Date("2026-12-04T10:00:00Z")],
       entries: [],
       horizon: new Date("2026-12-04T12:00:00Z"),
     });
+    // 7500 au démarrage + 2500 au début de la 2ᵉ phase : total inchangé
     expect(r.points[r.points.length - 1].value).toBe(1000 + 10000 + 5 * 160);
   });
 

@@ -5,6 +5,8 @@
 
 export type Scenario = "BEST" | "AVERAGE" | "WORST";
 
+export const VERSION_INCOME_FIRST_SHARE = 0.75; // part du revenu de version reçue au démarrage ; le reste arrive au début de la 2ᵉ phase
+
 export const TIDE_COST = 160; // Astrite pour 1 Tide (Radiant ou Forging)
 export const CORAL_PER_TIDE = 8; // Afterglow Coral pour 1 Tide
 export const WAVEBAND_COST = 360; // Coraux pour un doublon de personnage (1 maximum par personnage)

@@ -60,12 +60,14 @@ export async function getPlannerData(userId: string, now: Date): Promise<Planner
 
   const banners: BannerView[] = [];
   const startTimes = new Set<number>();
+  const phase2Times = new Set<number>();
 
   for (const version of versions) {
     const startsOn = dateKey(version.startsOn);
     const window = versionWindow(startsOn);
     startTimes.add(window.start.getTime());
     startTimes.add(window.nextStart.getTime());
+    phase2Times.add(window.phase2Start.getTime());
 
     for (const banner of version.banners) {
       const { startsAt, endsAt } = bannerWindow(startsOn, banner.phase);
@@ -113,10 +115,19 @@ export async function getPlannerData(userId: string, now: Date): Promise<Planner
     };
   }
 
-  const versionStarts = [...startTimes]
-    .filter((t) => t > now.getTime())
-    .sort((a, b) => a - b)
-    .map((t) => new Date(t).toISOString());
+  const future = (set: Set<number>) =>
+    [...set]
+      .filter((t) => t > now.getTime())
+      .sort((a, b) => a - b)
+      .map((t) => new Date(t).toISOString());
 
-  return { nowIso: now.toISOString(), settings, extraIncomes, banners, plans, versionStarts };
+  return {
+    nowIso: now.toISOString(),
+    settings,
+    extraIncomes,
+    banners,
+    plans,
+    versionStarts: future(startTimes),
+    versionPhase2Starts: future(phase2Times),
+  };
 }

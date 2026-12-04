@@ -3,6 +3,7 @@ import {
   SUBSCRIPTION_DAYS,
   SUBSCRIPTION_LUNITE,
   TIDE_COST,
+  VERSION_INCOME_FIRST_SHARE,
   WAVEBAND_COST,
   pullsForCopies,
   type PityState,
@@ -59,6 +60,8 @@ export interface SimulationInput {
   extraIncomes: ExtraIncome[];
   /** Démarrages de version (pour le revenu de version). */
   versionStarts: Date[];
+  /** Débuts de seconde phase (reçoivent le reste du revenu de version). */
+  versionPhase2Starts?: Date[];
   entries: PlanEntry[];
   /** Fin de la simulation (en général la fin de la dernière bannière affichée). */
   horizon: Date;
@@ -117,6 +120,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function simulate(input: SimulationInput): Simulation {
   const { now, settings, extraIncomes, versionStarts, horizon } = input;
+  const versionPhase2Starts = input.versionPhase2Starts ?? [];
   const entries = [...input.entries].sort((a, b) => a.at.getTime() - b.at.getTime());
   const convertCoral = settings.convertCoralToTides;
 
@@ -176,11 +180,21 @@ export function simulate(input: SimulationInput): Simulation {
   for (const at of monthlyResets(now, horizon)) {
     incomeEvent(at, () => extras("MONTHLY").forEach((x) => credit(x.type, x.amount)));
   }
+
+  const firstShare = Math.round(settings.versionAstrite * VERSION_INCOME_FIRST_SHARE);
+  const secondShare = settings.versionAstrite - firstShare; // la somme fait toujours versionAstrite
+
   for (const at of versionStarts) {
     if (at <= now || at > horizon) continue;
     incomeEvent(at, () => {
-      s.astrite += settings.versionAstrite;
+      s.astrite += firstShare;
       extras("PER_VERSION").forEach((x) => credit(x.type, x.amount));
+    });
+  }
+  for (const at of versionPhase2Starts) {
+    if (at <= now || at > horizon) continue;
+    incomeEvent(at, () => {
+      s.astrite += secondShare;
     });
   }
   for (const x of extras("ONCE")) {

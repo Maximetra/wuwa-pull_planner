@@ -78,6 +78,8 @@ export interface PlannerData {
   extraIncomes: ExtraIncomeState[];
   banners: BannerView[];
   plans: Record<number, PlanState>;
-  /** Démarrages de version à venir (ISO), pour le revenu de version. */
+  /** Démarrages de version à venir (ISO) : 75 % du revenu de version. */
   versionStarts: string[];
+  /** Débuts de seconde phase à venir (ISO) : 25 % restants. */
+  versionPhase2Starts: string[];
 }
