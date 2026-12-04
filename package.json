@@ -7,7 +7,8 @@
     "build": "prisma generate && next build",
     "postinstall": "prisma generate",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "studio": "prisma studio --port 5555 --browser none"
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "^1.7.28",
