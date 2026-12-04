@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { simulate, type PlanEntry, type PlannerSettings } from "./engine";
+import { equivalent, simulate, type PlanEntry, type PlannerSettings } from "./engine";
 import {
   copyCost,
   expectedPullsToFiveStar,
@@ -292,5 +292,132 @@ describe("simulation", () => {
     const r = run(settings({ astrite: 20000, dailyAstrite: 60 }), [entry()], new Date("2026-12-10T12:00:00Z"));
     const times = r.points.map((p) => p.t);
     expect([...times].sort((a, b) => a - b)).toEqual(times);
+  });
+});
+
+// Dernière valeur du graphique à un instant donné (plusieurs points peuvent partager le même t)
+const valueAt = (points: { t: number; value: number }[], isoTime: string) => {
+  const t = Date.parse(isoTime);
+  return [...points].reverse().find((p) => p.t <= t)!.value;
+};
+
+const incomeRun = (
+  s: PlannerSettings,
+  opts: Partial<Parameters<typeof simulate>[0]> = {},
+) =>
+  simulate({
+    now: NOW,
+    settings: s,
+    extraIncomes: [],
+    versionStarts: [],
+    entries: [],
+    horizon: new Date("2026-12-04T12:00:00Z"),
+    ...opts,
+  });
+
+describe("revenu de version 75 / 25", () => {
+  const starts = { versionStarts: [new Date("2026-12-03T04:00:00Z")], versionPhase2Starts: [new Date("2026-12-04T10:00:00Z")] };
+
+  it("75 % au démarrage, 25 % au début de la 2ᵉ phase", () => {
+    const r = incomeRun(settings({ versionAstrite: 10000 }), starts);
+    expect(valueAt(r.points, "2026-12-03T05:00:00Z")).toBe(7500);
+    expect(valueAt(r.points, "2026-12-04T09:59:00Z")).toBe(7500);
+    expect(valueAt(r.points, "2026-12-04T10:00:00Z")).toBe(10000);
+  });
+
+  it("la somme des deux parts fait toujours versionAstrite (montant impair)", () => {
+    const r = incomeRun(settings({ versionAstrite: 10001 }), starts);
+    expect(r.points[r.points.length - 1].value).toBe(10001);
+  });
+
+  it("si seul le début de la 2ᵉ phase est à venir, seuls 25 % arrivent", () => {
+    const r = incomeRun(settings({ versionAstrite: 10000 }), {
+      versionPhase2Starts: [new Date("2026-12-04T10:00:00Z")],
+    });
+    expect(r.points[r.points.length - 1].value).toBe(2500);
+  });
+
+  it("un début de 2ᵉ phase après l'horizon est ignoré", () => {
+    const r = incomeRun(settings({ versionAstrite: 10000 }), {
+      versionPhase2Starts: [new Date("2026-12-10T10:00:00Z")],
+    });
+    expect(r.points[r.points.length - 1].value).toBe(0);
+  });
+
+  it("un début de 2ᵉ phase déjà passé est ignoré", () => {
+    const r = incomeRun(settings({ versionAstrite: 10000 }), {
+      versionPhase2Starts: [new Date("2026-11-30T10:00:00Z")],
+    });
+    expect(r.points[r.points.length - 1].value).toBe(0);
+  });
+
+  it("les 25 % tombent avant la dépense de fin de bannière (même heure)", () => {
+    // fin de la bannière de la 1ʳᵉ moitié = début de la 2ᵉ moitié, à 10 h
+    const at = new Date("2026-12-04T10:00:00Z");
+    const r = run(settings({ versionAstrite: 51200 }), [entry({ at })], at, {
+      versionPhase2Starts: [at], // 25 % = 12 800 = 80 tirages
+    });
+    expect(r.entries[0].funded).toBe(true);
+    expect(r.entries[0].after.astrite).toBe(0);
+  });
+});
+
+describe("revenus récurrents et abonnement", () => {
+  it("revenu supplémentaire quotidien", () => {
+    const r = incomeRun(settings(), {
+      extraIncomes: [{ type: "ASTRITE", amount: 10, frequency: "DAILY" }],
+    });
+    expect(r.points[r.points.length - 1].value).toBe(3 * 10);
+  });
+
+  it("revenu supplémentaire hebdomadaire (chaque lundi)", () => {
+    const r = incomeRun(settings(), {
+      extraIncomes: [{ type: "ASTRITE", amount: 100, frequency: "WEEKLY" }],
+      horizon: new Date("2026-12-15T12:00:00Z"), // lundis 7 et 14
+    });
+    expect(r.points[r.points.length - 1].value).toBe(200);
+  });
+
+  it("revenu supplémentaire mensuel (le 1er)", () => {
+    const r = incomeRun(settings(), {
+      extraIncomes: [{ type: "FORGING_TIDE", amount: 2, frequency: "MONTHLY" }],
+      horizon: new Date("2027-02-02T12:00:00Z"), // 1er janvier et 1er février
+    });
+    expect(r.points[r.points.length - 1].value).toBe(2 * 2 * 160);
+  });
+
+  it("un revenu « une fois » hors de la période est ignoré", () => {
+    const r = incomeRun(settings(), {
+      extraIncomes: [
+        { type: "ASTRITE", amount: 500, frequency: "ONCE", onceAt: new Date("2026-11-20T04:00:00Z") },
+        { type: "ASTRITE", amount: 500, frequency: "ONCE", onceAt: new Date("2027-01-20T04:00:00Z") },
+        { type: "ASTRITE", amount: 500, frequency: "ONCE", onceAt: null },
+      ],
+    });
+    expect(r.points[r.points.length - 1].value).toBe(0);
+  });
+
+  it("l'abonnement donne 300 Lunite tous les 30 jours", () => {
+    const r = incomeRun(settings({ subscriptionEnabled: true, subscriptionAstrite: 0 }), {
+      horizon: new Date("2027-01-01T00:00:00Z"), // 31 jours : un seul achat (jour 30)
+    });
+    expect(r.points[r.points.length - 1].value).toBe(300);
+  });
+
+  it("l'abonnement désactivé ne rapporte rien", () => {
+    const r = incomeRun(settings({ subscriptionAstrite: 90 }));
+    expect(r.points[r.points.length - 1].value).toBe(0);
+  });
+});
+
+describe("equivalent", () => {
+  const res = { astrite: 100, radiantTide: 2, forgingTide: 1, coral: 17 };
+
+  it("compte les Tides à 160 Astrite", () => {
+    expect(equivalent(res, false)).toBe(100 + 3 * 160);
+  });
+
+  it("compte les Coraux convertibles (8 pour 1, arrondi inférieur)", () => {
+    expect(equivalent(res, true)).toBe(100 + (3 + 2) * 160);
   });
 });
