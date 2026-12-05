@@ -7,7 +7,7 @@ import { Modal, PrimaryButton, SecondaryButton } from "@/components/progression/
 
 const collator = new Intl.Collator("fr", { numeric: true, sensitivity: "base" });
 
-type Option = { id: number; label: string; image: string | null };
+type Option = { id: number; label: string; image: string | null; pinned?: boolean };
 
 const inputClass = "w-full rounded-lg border border-white/20 bg-[#111] px-3 py-2 text-white";
 
@@ -44,15 +44,14 @@ function Thumb({ src }: { src: string | null }) {
 }
 
 function RelationSelect({
-  id,
-  value,
-  onChange,
-  options,
+  id, value, onChange, options, disabled = false, placeholder = "— Aucun —",
 }: {
   id: string;
   value: string;
   onChange: (value: string) => void;
   options: Option[];
+  disabled?: boolean;
+  placeholder?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -83,10 +82,11 @@ function RelationSelect({
       <button
         id={id}
         type="button"
+        disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-2 rounded-lg border border-white/20 bg-[#111] px-3 py-2 text-left text-white"
+        className="flex w-full items-center gap-2 rounded-lg border border-white/20 bg-[#111] px-3 py-2 text-left text-white disabled:cursor-not-allowed disabled:opacity-50"
       >
         {selected ? (
           <>
@@ -94,12 +94,12 @@ function RelationSelect({
             <span className="min-w-0 flex-1 truncate">{selected.label}</span>
           </>
         ) : (
-          <span className="flex-1 opacity-60">— Aucun —</span>
+          <span className="flex-1 opacity-60">{placeholder}</span>
         )}
         <span className="text-xs opacity-60">{open ? "▲" : "▼"}</span>
       </button>
 
-      {open && (
+      {open && !disabled && (
         <div className="rounded-lg border border-white/20 bg-[#111]">
           <input
             autoFocus
@@ -137,7 +137,10 @@ function RelationSelect({
                   }`}
                 >
                   <Thumb src={o.image} />
-                  <span className="truncate">{o.label}</span>
+                  <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                  {o.pinned && (
+                    <span className="shrink-0 rounded bg-red-900/60 px-1.5 py-0.5 text-xs">Même sortie</span>
+                  )}
                 </button>
               </li>
             ))}
@@ -154,11 +157,15 @@ function FieldInput({
   value,
   onChange,
   options,
+  disabled,
+  placeholder
 }: {
   field: FieldDef;
   value: string;
   onChange: (value: string) => void;
   options: Option[];
+  disabled?: boolean;
+  placeholder?: string;
 }) {
   const id = `field-${field.name}`;
 
@@ -169,7 +176,14 @@ function FieldInput({
       </label>
 
       {field.type === "relation" ? (
-        <RelationSelect id={id} value={value} onChange={onChange} options={options} />
+        <RelationSelect
+          id={id}
+          value={value}
+          onChange={onChange}
+          options={options}
+          disabled={disabled}
+          placeholder={placeholder}
+        />
       ) : (
         <div className="flex items-center gap-2">
           <input
@@ -210,16 +224,41 @@ export function EntityFormModal({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const optionsFor = (target: EntityKey): Option[] => {
-    const targetDef = ENTITIES[target];
-    return rows[target]
+  const parentRowFor = (field: FieldDef): Row | null => {
+    const dep = field.dependsOn;
+    if (!dep) return null;
+    const parentField = def.fields.find((f) => f.name === dep.field);
+    const parentId = values[dep.field];
+    if (!parentField?.relation || !parentId) return null;
+    return rows[parentField.relation].find((r) => String(r.id) === parentId) ?? null;
+  };
+
+  const optionsFor = (field: FieldDef): Option[] => {
+    if (!field.relation) return [];
+    const targetDef = ENTITIES[field.relation];
+    const dep = field.dependsOn;
+    const parent = parentRowFor(field);
+    if (dep && !parent) return [];
+
+    return rows[field.relation]
+      .filter((r) => Object.entries(field.where ?? {}).every(([k, v]) => r[k] === v))
+      .filter((r) => !dep?.matchField || !parent || r[dep.matchField] === parent[dep.matchField])
       .map((r) => ({
         id: r.id,
         label: String(r[targetDef.titleField] ?? `#${r.id}`),
         image: targetDef.imageField && r[targetDef.imageField] ? String(r[targetDef.imageField]) : null,
+        pinned: !!(dep?.pinField && parent && r[dep.pinField] === parent[dep.pinField]),
       }))
-      .sort((a, b) => collator.compare(a.label, b.label));
+      .sort((a, b) => Number(b.pinned) - Number(a.pinned) || collator.compare(a.label, b.label));
   };
+
+  // Quand un champ change, on vide ceux qui en dépendent (l'arme redevient « Aucun »)
+  const setValue = (name: string, v: string) =>
+    setValues((prev) => {
+      const next = { ...prev, [name]: v };
+      for (const f of def.fields) if (f.dependsOn?.field === name) next[f.name] = "";
+      return next;
+    });
 
   const submit = () => {
     setError(null);
@@ -251,15 +290,21 @@ export function EntityFormModal({
           submit();
         }}
       >
-        {def.fields.map((field) => (
-          <FieldInput
-            key={field.name}
-            field={field}
-            value={values[field.name] ?? ""}
-            onChange={(v) => setValues((prev) => ({ ...prev, [field.name]: v }))}
-            options={field.relation ? optionsFor(field.relation) : []}
-          />
-        ))}
+        {def.fields.map((field) => {
+          const blocked = !!field.dependsOn && !parentRowFor(field);
+          const parentLabel = def.fields.find((f) => f.name === field.dependsOn?.field)?.label;
+          return (
+            <FieldInput
+              key={field.name}
+              field={field}
+              value={values[field.name] ?? ""}
+              onChange={(v) => setValue(field.name, v)}
+              options={optionsFor(field)}
+              disabled={blocked}
+              placeholder={blocked ? `Choisissez d'abord : ${parentLabel?.toLowerCase()}` : undefined}
+            />
+          );
+        })}
         {error && <p className="text-sm text-red-400">{error}</p>}
       </form>
     </Modal>

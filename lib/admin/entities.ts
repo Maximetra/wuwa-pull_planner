@@ -31,11 +31,19 @@ export interface FieldDef {
   maxLength?: number;
   min?: number;
   max?: number;
-  /** Pour type "relation" : table ciblée. */
   relation?: EntityKey;
-  /** Faux = champ facultatif (relations uniquement). */
   required?: boolean;
   defaultValue?: string | number;
+  /** Relations : ne propose que les lignes cibles dont ces champs ont ces valeurs. */
+  where?: Record<string, string | number>;
+  /** Relations : champ à renseigner avant celui-ci, et comment en tenir compte. */
+  dependsOn?: {
+    field: string;
+    /** Seules les lignes ayant la même valeur que la ligne choisie pour ce champ sont proposées. */
+    matchField?: string;
+    /** Les lignes ayant la même valeur que la ligne choisie pour ce champ sont placées en tête. */
+    pinField?: string;
+  };
 }
 
 export interface EntityDef {
@@ -68,12 +76,18 @@ const nameImage: FieldDef[] = [
   { name: "image", label: "Image (URL)", type: "url", maxLength: 255 },
 ];
 
-const relation = (name: string, label: string, target: EntityKey): FieldDef => ({
+const relation = (
+  name: string,
+  label: string,
+  target: EntityKey,
+  extra: Partial<FieldDef> = {},
+): FieldDef => ({
   name,
   label,
   type: "relation",
   relation: target,
   required: false,
+  ...extra,
 });
 
 const releaseDate: FieldDef = { name: "releaseDate", label: "Date de sortie", type: "date" };
@@ -262,8 +276,13 @@ export const ENTITIES: Record<EntityKey, EntityDef> = {
     fields: [
       relation("versionId", "Version", "version"),
       phase,
-      relation("characterId", "Personnage", "character"),
-      relation("weaponId", "Arme", "weapon"),
+      relation("characterId", "Personnage", "character", {
+        where: { rarity: 5 },
+      }),
+      relation("weaponId", "Arme", "weapon", {
+        where: { rarity: 5 },
+        dependsOn: { field: "characterId", matchField: "weaponTypeId", pinField: "releaseDate" },
+      }),
     ],
   },
 };

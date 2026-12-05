@@ -48,6 +48,23 @@ export async function saveEntity(
 
     const def = ENTITIES[key];
     const parsed = buildSchema(def).safeParse(values);
+
+    if (key === "banner") {
+      const { characterId, weaponId } = parsed.data as { characterId: number | null; weaponId: number | null };
+      const character = characterId
+        ? await prisma.character.findUnique({ where: { id: characterId } })
+        : null;
+      if (characterId && character?.rarity !== 5) return fail("Le personnage doit être de rareté 5.");
+
+      if (weaponId) {
+        if (!character) return fail("Choisissez d'abord un personnage.");
+        const weapon = await prisma.weapon.findUnique({ where: { id: weaponId } });
+        if (weapon?.rarity !== 5) return fail("L'arme doit être de rareté 5.");
+        if (weapon.weaponTypeId !== character.weaponTypeId)
+          return fail("Le type d'arme ne correspond pas à celui du personnage.");
+      }
+    }
+
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Données invalides.");
 
     const data = toDbData(def, parsed.data as Record<string, unknown>);
