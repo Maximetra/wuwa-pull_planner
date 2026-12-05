@@ -34,6 +34,7 @@ export interface FieldDef {
   relation?: EntityKey;
   required?: boolean;
   defaultValue?: string | number;
+  sortBy?: string;
   sortDesc?: boolean;
   /** Relations : ne propose que les lignes cibles dont ces champs ont ces valeurs. */
   where?: Record<string, string | number>;
@@ -279,6 +280,8 @@ export const ENTITIES: Record<EntityKey, EntityDef> = {
       phase,
       relation("characterId", "Personnage", "character", {
         where: { rarity: 5 },
+        sortBy: "releaseDate",
+        sortDesc: true,
       }),
       relation("weaponId", "Arme", "weapon", {
         where: { rarity: 5 },

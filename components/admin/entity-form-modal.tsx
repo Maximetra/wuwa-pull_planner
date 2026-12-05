@@ -7,7 +7,7 @@ import { Modal, PrimaryButton, SecondaryButton } from "@/components/progression/
 
 const collator = new Intl.Collator("fr", { numeric: true, sensitivity: "base" });
 
-type Option = { id: number; label: string; image: string | null; pinned?: boolean };
+type Option = { id: number; label: string; image: string | null; pinned?: boolean; sortKey?: string };
 
 const inputClass = "w-full rounded-lg border border-white/20 bg-[#111] px-3 py-2 text-white";
 
@@ -248,12 +248,16 @@ export function EntityFormModal({
         label: String(r[targetDef.titleField] ?? `#${r.id}`),
         image: targetDef.imageField && r[targetDef.imageField] ? String(r[targetDef.imageField]) : null,
         pinned: !!(dep?.pinField && parent && r[dep.pinField] === parent[dep.pinField]),
+        sortKey: field.sortBy ? String(r[field.sortBy] ?? "") : undefined,
       }))
-      .sort(
-        (a, b) =>
+      .sort((a, b) => {
+        const dir = field.sortDesc ? -1 : 1;
+        return (
           Number(b.pinned) - Number(a.pinned) ||
-          (field.sortDesc ? collator.compare(b.label, a.label) : collator.compare(a.label, b.label)),
-      );
+          dir * collator.compare(a.sortKey ?? a.label, b.sortKey ?? b.label) ||
+          collator.compare(a.label, b.label)
+        );
+      });
   };
 
   // Quand un champ change, on vide ceux qui en dépendent (l'arme redevient « Aucun »)
