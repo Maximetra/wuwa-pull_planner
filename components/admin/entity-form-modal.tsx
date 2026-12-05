@@ -249,7 +249,11 @@ export function EntityFormModal({
         image: targetDef.imageField && r[targetDef.imageField] ? String(r[targetDef.imageField]) : null,
         pinned: !!(dep?.pinField && parent && r[dep.pinField] === parent[dep.pinField]),
       }))
-      .sort((a, b) => Number(b.pinned) - Number(a.pinned) || collator.compare(a.label, b.label));
+      .sort(
+        (a, b) =>
+          Number(b.pinned) - Number(a.pinned) ||
+          (field.sortDesc ? collator.compare(b.label, a.label) : collator.compare(a.label, b.label)),
+      );
   };
 
   // Quand un champ change, on vide ceux qui en dépendent (l'arme redevient « Aucun »)
