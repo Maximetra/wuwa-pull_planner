@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { Collapsible } from "./collapsible";
 
 export type SortKey = "release_asc" | "release_desc" | "name_asc" | "name_desc" | "custom";
 
@@ -82,7 +83,7 @@ export function FilterBar({
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div>
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -150,7 +151,7 @@ export function FilterBar({
       </div>
 
       {open && (
-        <div className="flex flex-col gap-2">
+        <Collapsible open={open} className="flex flex-col gap-2 pt-3">
           <Group title="Élément">
             {elements.map((el) => (
               <Pill
@@ -200,7 +201,7 @@ export function FilterBar({
               </Pill>
             ))}
           </Group>
-        </div>
+        </Collapsible>
       )}
     </div>
   );

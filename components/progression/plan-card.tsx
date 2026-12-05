@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { Chip, PlanCard as PlanCardData } from "@/lib/progression/types";
 import { MaterialChip } from "./material-chip";
+import { Collapsible } from "./collapsible";
 
 /** Carte d'un personnage ou d'une arme suivi(e), avec ses besoins en matériaux. */
 export function PlanCard({
@@ -108,8 +109,8 @@ export function PlanCard({
         ))}
       </div>
 
-      {showDetails && (
-        <dl className="mt-2 border-t border-white/10 px-1 pt-2 text-sm">
+      <Collapsible open={showDetails} className="pt-2">
+        <dl className="border-t border-white/10 px-1 pt-2 text-sm">
           {card.details.map(([label, value]) => (
             <div key={label} className="flex justify-between gap-3 py-0.5">
               <dt className="opacity-80">{label}</dt>
@@ -117,7 +118,7 @@ export function PlanCard({
             </div>
           ))}
         </dl>
-      )}
+      </Collapsible>
 
       {!card.active && (
         <div className="pointer-events-none absolute inset-0 z-10 rounded-xl bg-black/50" />
